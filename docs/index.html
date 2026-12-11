@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>四象限待办</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <meta name="theme-color" content="#f5f3ee">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>四象限待办</h1>
+      <p>把精力留给真正重要的事</p>
+    </div>
+    <div class="tools">
+      <span id="count">0 项待办</span>
+      <label><input type="checkbox" id="hideDone"> 隐藏已完成</label>
+      <button type="button" id="exportBtn" title="把所有任务保存为备份文件">导出</button>
+      <button type="button" id="importBtn" title="从备份文件导入任务">导入</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <button type="button" id="installBtn" class="primary" hidden>安装到电脑</button>
+    </div>
+  </header>
+  <div id="error" role="alert" hidden></div>
+  <main>
+    <div class="y-axis" aria-hidden="true"><span>▲</span><span class="label">重要程度</span></div>
+    <section id="board"></section>
+  </main>
+  <footer>
+    <span>拖动任务可换象限 · 双击文字可编辑</span>
+    <span>紧急程度 ▶</span>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

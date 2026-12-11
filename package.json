@@ -1,0 +1,48 @@
+{
+  "name": "quadrant-todo",
+  "productName": "四象限待办",
+  "version": "1.0.0",
+  "description": "四象限待办：按重要程度和紧急程度管理任务",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "local.hy.quadrant-todo",
+    "productName": "四象限待办",
+    "files": [
+      "electron/**/*",
+      "docs/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "docs/icons/icon-512.png",
+      "artifactName": "QuadrantTodo-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "四象限待办"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

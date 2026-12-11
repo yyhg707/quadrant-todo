@@ -1,0 +1,62 @@
+import Foundation
+
+@main
+struct StoreTests {
+    @MainActor static func main() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("quadrant-tests-\(UUID().uuidString)")
+        let file = directory.appendingPathComponent("tasks.json")
+        let store = TaskStore(file: file)
+        precondition(store.tasks.isEmpty)
+        precondition(!store.add(" \n ", to: .plan))
+        for q in Quadrant.allCases { precondition(store.add("测试中文 \(q.subtitle)", to: q)) }
+        precondition(store.tasks.count == 4)
+        let id = store.tasks[0].id
+        precondition(store.toggle(id))
+        precondition(store.edit(id, title: " 编辑后的待办 ✅ "))
+        precondition(store.move(id, to: .doNow))
+        let reopened = TaskStore(file: file)
+        precondition(reopened.tasks == store.tasks)
+        precondition(reopened.tasks[0].title == "编辑后的待办 ✅")
+        precondition(reopened.tasks[0].completed)
+        precondition(reopened.tasks[0].quadrant == .doNow)
+        precondition(!reopened.edit(id, title: " "))
+        precondition(!reopened.move(UUID(), to: .plan))
+        precondition(reopened.toggle(id))
+        precondition(!reopened.tasks[0].completed)
+        precondition(reopened.delete(id))
+        precondition(TaskStore(file: file).tasks.count == 3)
+        let corrupt = directory.appendingPathComponent("corrupt.json")
+        let original = Data("broken data".utf8)
+        try original.write(to: corrupt)
+        let broken = TaskStore(file: corrupt)
+        precondition(broken.errorMessage != nil)
+        precondition(!broken.add("不可覆盖", to: .plan))
+        let preserved = try Data(contentsOf: corrupt)
+        precondition(preserved == original)
+        let unwritable = TaskStore(file: URL(fileURLWithPath: "/dev/null/tasks.json"))
+        precondition(!unwritable.add("保存失败", to: .plan))
+        precondition(unwritable.tasks.isEmpty)
+
+        let backup = directory.appendingPathComponent("backup.json")
+        precondition(reopened.exportData(to: backup))
+        let other = TaskStore(file: directory.appendingPathComponent("other.json"))
+        precondition(other.add("新电脑原有任务", to: .plan))
+        precondition(other.importData(from: backup) == 3)
+        precondition(other.tasks.count == 4)
+        precondition(other.importData(from: backup) == 0)
+        let webBackup = directory.appendingPathComponent("web.json")
+        try Data(#"[{"id":"8f1c2b3a-1111-4c2d-9e8f-0a1b2c3d4e5f","title":" 网页版任务 ","quadrant":"delegate","completed":true}]"#.utf8).write(to: webBackup)
+        precondition(other.importData(from: webBackup) == 1)
+        precondition(other.tasks.last?.title == "网页版任务" && other.tasks.last?.completed == true)
+        precondition(other.importData(from: corrupt) == nil)
+        precondition(other.tasks.count == 5)
+        precondition(TaskStore(file: directory.appendingPathComponent("other.json")).tasks.count == 5)
+        let raw = directory.appendingPathComponent("raw.json")
+        precondition(broken.exportData(to: raw))
+        let rawExported = try Data(contentsOf: raw)
+        precondition(rawExported == original)
+
+        print("PASS: 四象限新增、空文本、编辑、完成/取消、移动、删除、重启持久化、损坏文件保护、保存失败回滚、导出导入合并、网页版备份兼容")
+        print("Test data: \(directory.path)")
+    }
+}
