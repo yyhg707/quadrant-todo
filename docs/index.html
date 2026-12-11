@@ -2,11 +2,16 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>四象限待办</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="theme-color" content="#f5f3ee">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="四象限待办">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -24,14 +29,15 @@
       <button type="button" id="installBtn" class="primary" hidden>安装到电脑</button>
     </div>
   </header>
+  <div id="tip" hidden></div>
   <div id="error" role="alert" hidden></div>
   <main>
     <div class="y-axis" aria-hidden="true"><span>▲</span><span class="label">重要程度</span></div>
     <section id="board"></section>
   </main>
   <footer>
-    <span>拖动任务可换象限 · 双击文字可编辑</span>
-    <span>紧急程度 ▶</span>
+    <span id="hint">拖动任务可换象限 · 双击文字可编辑 · 点 ⋯ 更多操作</span>
+    <span class="x-axis">紧急程度 ▶</span>
   </footer>
   <script src="app.js"></script>
 </body>

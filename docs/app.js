@@ -8,13 +8,16 @@ const QUADRANTS = [
 ];
 const KEY = 'quadrant-todo.tasks.v1';
 const HIDE_KEY = 'quadrant-todo.hideDone';
+const TIP_KEY = 'quadrant-todo.iosTipDismissed';
 const IDS = new Set(QUADRANTS.map(q => q.id));
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 const $ = id => document.getElementById(id);
 const board = $('board');
 const countEl = $('count');
 const hideDone = $('hideDone');
 const errorEl = $('error');
+const tipEl = $('tip');
 const sections = {};
 
 let tasks = [];
@@ -26,6 +29,12 @@ function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function option(value, text) {
+  const node = el('option', null, text);
+  node.value = value;
   return node;
 }
 
@@ -44,7 +53,7 @@ function newId() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-// Same shape as the Mac app's tasks.json, so backups move between both versions.
+// Same shape as the Mac app's tasks.json, so backups move between all versions.
 function validate(list) {
   if (!Array.isArray(list)) throw new Error('文件内容不是任务列表');
   return list.map(t => {
@@ -133,9 +142,33 @@ function startEdit(li, task) {
   input.addEventListener('blur', () => finish(true));
 }
 
+function actionMenu(li, task) {
+  const wrap = el('label', 'more');
+  wrap.title = '更多操作';
+  const select = el('select');
+  select.setAttribute('aria-label', '任务操作：' + task.title);
+  const placeholder = option('', '操作');
+  placeholder.disabled = true;
+  const group = el('optgroup');
+  group.label = '移到象限';
+  QUADRANTS.filter(q => q.id !== task.quadrant)
+    .forEach(q => group.append(option('move:' + q.id, `${q.title}（${q.subtitle}）`)));
+  select.append(placeholder, option('edit', '编辑'), group, option('delete', '删除'));
+  select.selectedIndex = 0;
+  select.addEventListener('change', () => {
+    const action = select.value;
+    select.selectedIndex = 0;
+    if (action === 'edit') startEdit(li, task);
+    else if (action === 'delete') { if (confirm(`删除“${task.title}”？`)) remove(task.id); }
+    else if (action.startsWith('move:')) update(task.id, { quadrant: action.slice(5) });
+  });
+  wrap.append(el('span', null, '⋯'), select);
+  return wrap;
+}
+
 function taskItem(task) {
   const li = el('li', 'task' + (task.completed ? ' done' : ''));
-  li.draggable = true;
+  li.draggable = !TOUCH;
   li.dataset.id = task.id;
 
   const box = el('input');
@@ -147,15 +180,8 @@ function taskItem(task) {
   });
 
   const title = el('span', 'title', task.title);
-  title.title = '双击编辑';
-  title.addEventListener('dblclick', () => startEdit(li, task));
-
-  const del = el('button', 'del', '×');
-  del.type = 'button';
-  del.setAttribute('aria-label', '删除：' + task.title);
-  del.addEventListener('click', () => {
-    if (confirm(`删除“${task.title}”？`)) remove(task.id);
-  });
+  title.title = TOUCH ? '点一下编辑' : '双击编辑';
+  title.addEventListener(TOUCH ? 'click' : 'dblclick', () => startEdit(li, task));
 
   li.addEventListener('dragstart', e => {
     dragId = task.id;
@@ -169,7 +195,7 @@ function taskItem(task) {
     Object.values(sections).forEach(s => s.root.classList.remove('drop'));
   });
 
-  li.append(box, title, del);
+  li.append(box, title, actionMenu(li, task));
   return li;
 }
 
@@ -192,6 +218,7 @@ function buildBoard() {
     const input = el('input');
     input.placeholder = '添加待办，回车确认';
     input.maxLength = 500;
+    input.enterKeyHint = 'done';
     input.setAttribute('aria-label', '添加待办：' + q.subtitle);
     const button = el('button', null, '+');
     button.type = 'button';
@@ -250,11 +277,22 @@ hideDone.addEventListener('change', () => {
   render();
 });
 
-$('exportBtn').addEventListener('click', () => {
+$('exportBtn').addEventListener('click', async () => {
   const data = loadFailed ? (rawSaved ?? '[]') : JSON.stringify(tasks, null, 2);
+  const name = `四象限待办备份-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([data], name, { type: 'application/json' });
+  // iOS can't save blob downloads from a home-screen app; the share sheet offers "存储到文件".
+  if (TOUCH && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: '四象限待办备份' });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
   const a = el('a');
-  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  a.download = `四象限待办备份-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(file);
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
@@ -307,6 +345,22 @@ installBtn.addEventListener('click', async () => {
   installBtn.hidden = true;
 });
 
+function showIosTip() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(TIP_KEY) === '1'; } catch { /* show the tip anyway */ }
+  if (!ios || standalone || dismissed || !location.protocol.startsWith('http')) return;
+  tipEl.textContent = '装到主屏幕：在 Safari 点底部「分享」按钮 →「添加到主屏幕」。（点击关闭）';
+  tipEl.hidden = false;
+  tipEl.addEventListener('click', () => {
+    tipEl.hidden = true;
+    try { localStorage.setItem(TIP_KEY, '1'); } catch { /* tip just reappears next time */ }
+  });
+}
+
+if (TOUCH) $('hint').textContent = '点文字编辑 · 点 ⋯ 换象限或删除';
+
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -314,3 +368,4 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 buildBoard();
 load();
 render();
+showIosTip();
